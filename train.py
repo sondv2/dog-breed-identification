@@ -6,24 +6,30 @@ from keras.preprocessing.image import ImageDataGenerator
 
 from data_size import load_data_train_size
 from model_define import model_define
-
+from load_data import get_data_size
 from model_visualize import model_plot
 from load_data import load_datasets, one_hot_encode
 from sklearn.model_selection import train_test_split
 from checkpoint import callbacks_save_model_weight
 from keras.callbacks import ModelCheckpoint, EarlyStopping, CSVLogger, ReduceLROnPlateau
-from config import batch_size, epochs, inputshape, valid_data, train_data, project_name, model_type, model_save
+from config import batch_size, epochs, inputshape, valid_data, train_data, project_name, \
+    model_type, model_save, inputsize, fine_tune, n_class
 from clr_callback import CyclicLR
 from evaluation import evaluate_train
+from model_visualize import plot_loss_accuracy
 def train_model(model, steps_per_epoch, nEpochs, trainGenerator, valGenerator, validation_steps, resultPath,
                 model_type='VGG16'):
 
-    history = model.fit_generator(generator=trainGenerator, steps_per_epoch=steps_per_epoch, epochs=nEpochs,
-                                  validation_data=valGenerator, validation_steps=validation_steps, shuffle=True,
-                                  verbose=1
-                                  , use_multiprocessing=True
-                                  , workers=5
-                                  , callbacks=callbacks_save_model_weight()
+    history = model.fit_generator(generator=trainGenerator,
+                                  steps_per_epoch=steps_per_epoch,
+                                  epochs=nEpochs,
+                                  validation_data=valGenerator,
+                                  validation_steps=validation_steps,
+                                  shuffle=True,
+                                  verbose=1,
+                                  # use_multiprocessing=True,
+                                  # workers=5,
+                                  # callbacks=callbacks_save_model_weight()
                                   )
 
     # Save model
@@ -46,7 +52,7 @@ def train_model(model, steps_per_epoch, nEpochs, trainGenerator, valGenerator, v
 # fix random seed for reproducibility
 seed = 2020
 np.random.seed(seed)
-from fine_tune_resnet50 import fine_tune
+
 
 if __name__ == "__main__":
     # pretrained
@@ -54,17 +60,18 @@ if __name__ == "__main__":
     print(model_base.summary())
 
     # fully connected layers for learning weights (fine-tune)
-    modelUntrained = fine_tune(model_base)
+    modelUntrained = fine_tune(model_base, n_class)
+    # modelUntrained = model_base
 
     print(modelUntrained.summary())
 
-    # load data
-    X, y, num_classes = load_datasets(train_data)
-
-    # split dataset
-    X_train, X_val, y_train, y_val = train_test_split(X, y, test_size=0.20, random_state=seed)
-
-    print('Train Shape: {}'.format(X_train.shape))
+    # # load data
+    # X, y, num_classes = load_datasets(train_data)
+    #
+    # # split dataset
+    # X_train, X_val, y_train, y_val = train_test_split(X, y, test_size=0.20, random_state=seed)
+    #
+    # print('Train Shape: {}'.format(X_train.shape))
 
     # Data Preprocessing and rescaling
     train_data_gen = ImageDataGenerator(rescale=1. / 255,
@@ -83,11 +90,17 @@ if __name__ == "__main__":
     validation_data_gen = ImageDataGenerator(rescale=1. / 255)
     test_data_gen = ImageDataGenerator(rescale=1. / 255)
 
-    train_generator = train_data_gen.flow(np.array(X_train), y_train, batch_size=batch_size)
-    validation_generator = validation_data_gen.flow(np.array(X_val), y_val, batch_size=batch_size)
+    train_generator = train_data_gen.flow_from_directory(train_data, target_size=inputsize,
+                                                         batch_size=batch_size, class_mode='categorical')
 
-    steps_per_epoch = len(y_train) // batch_size
-    validation_steps = len(y_val) // batch_size
+    validation_generator = validation_data_gen.flow_from_directory(valid_data, target_size=inputsize,
+                                                                   batch_size=batch_size, class_mode='categorical')
+
+    # train_generator = train_data_gen.flow(np.array(X_train), y_train, batch_size=batch_size)
+    # validation_generator = validation_data_gen.flow(np.array(X_val), y_val, batch_size=batch_size)
+    #
+    steps_per_epoch = get_data_size(train_data) // batch_size
+    validation_steps = get_data_size(valid_data) // batch_size
 
     # model_plot(modelUntrained)
 
@@ -100,4 +113,6 @@ if __name__ == "__main__":
                                         resultPath=model_save,
                                         model_type=model_type)
 
-    evaluate_train(modelTrained, validation_generator, train_generator, batch_size)
+    plot_loss_accuracy(history)
+
+    # evaluate_train(modelTrained, validation_generator, train_generator, batch_size)

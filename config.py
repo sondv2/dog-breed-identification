@@ -1,9 +1,12 @@
 from keras import backend as K
+from fine_tune_efficientnet import fine_tune
 
-model_type = 'ResNet50'
+# model_type = 'Xception'
+# model_type = 'customize'
+# model_type = 'ResNet50'
 # model_type = 'ResNet152'
 # model_type = 'ResNet101'
-# model_type = 'EfficientNetB3'
+model_type = 'EfficientNetB3'
 project_name = 'dog-breed-classification'
 train_data = 'data/train/'
 valid_data = 'data/valid/'
